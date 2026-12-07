@@ -8,7 +8,9 @@
 
 #import "LSLogViewer.h"
 
+#if !TARGET_OS_TV
 #import <MessageUI/MessageUI.h>
+#endif
 
 void LSLogf(NSString *format, ...)
 {
@@ -27,7 +29,11 @@ void LSLogl(NSString *line)
         formatter = [NSDateFormatter new];
         formatter.dateFormat = @"yyyy-MM-dd";
     }
+#if !TARGET_OS_TV
     NSString *documentsPath = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+#else
+    NSString *documentsPath = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+#endif
     NSString *dateString = [formatter stringFromDate:[NSDate new]];
     NSString *log = [NSString stringWithFormat:@"%@ %@\n", [NSDate new], line];
     NSString *path = [NSString stringWithFormat:@"%@/log-%@.txt", documentsPath, dateString];
@@ -43,12 +49,21 @@ void LSLogl(NSString *line)
     [fileHandle closeFile];
 }
 
+#if !TARGET_OS_TV
 @interface LSLogViewer () <MFMailComposeViewControllerDelegate>
 @property (strong, nonatomic) IBOutlet UITextView *textView;
 @property (strong, nonatomic) IBOutlet UIBarButtonItem *reloadButton;
 @property (strong, nonatomic) IBOutlet UITextField *searchField;
 @property (assign, nonatomic) BOOL loadingLogs;
 @end
+#else
+@interface LSLogViewer ()
+@property (strong, nonatomic) IBOutlet UITextView *textView;
+@property (strong, nonatomic) IBOutlet UIBarButtonItem *reloadButton;
+@property (strong, nonatomic) IBOutlet UITextField *searchField;
+@property (assign, nonatomic) BOOL loadingLogs;
+@end
+#endif
 
 @implementation LSLogViewer
 
@@ -66,12 +81,14 @@ void LSLogl(NSString *line)
 
 + (void)registerThreeFingerTripleTapGesture
 {
+#if !TARGET_OS_TV
     UITapGestureRecognizer *recognizer = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(showViewer)];
     [recognizer setNumberOfTouchesRequired:3];
     [recognizer setNumberOfTapsRequired:3];
     
     UIWindow *mainWindow = [self findMainWindow];
     [mainWindow addGestureRecognizer:recognizer];
+#endif
 }
 
 #pragma mark - private
@@ -122,9 +139,7 @@ void LSLogl(NSString *line)
 {
     [super viewDidLoad];
     
-    self.view.backgroundColor = [UIColor blackColor];
-    self.view.alpha = 0.85;
-    
+#if !TARGET_OS_TV
     UITextField *searchField = [[UITextField alloc] init];
     searchField.textColor = [UIColor greenColor];
     searchField.tintColor = [UIColor greenColor];
@@ -143,14 +158,23 @@ void LSLogl(NSString *line)
     
     UIBarButtonItem *ti1 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(searchAction:)];
     ti1.tintColor = [UIColor greenColor];
+    if ([ti1 respondsToSelector:@selector(setHidesSharedBackground:)]) [ti1 setHidesSharedBackground:YES];
     UIBarButtonItem *ti2 = [[UIBarButtonItem alloc] initWithCustomView:self.searchField];
+    if ([ti2 respondsToSelector:@selector(setHidesSharedBackground:)]) [ti2 setHidesSharedBackground:YES];
     UIBarButtonItem *ti3 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
     UIBarButtonItem *ti4 = [[UIBarButtonItem alloc] initWithTitle:@" ◄ " style:UIBarButtonItemStylePlain target:self action:@selector(searchBackwardAction:)];
     ti4.tintColor = [UIColor greenColor];
+    if ([ti4 respondsToSelector:@selector(setHidesSharedBackground:)]) [ti4 setHidesSharedBackground:YES];
     UIBarButtonItem *ti5 = [[UIBarButtonItem alloc] initWithTitle:@" ► " style:UIBarButtonItemStylePlain target:self action:@selector(searchAction:)];
     ti5.tintColor = [UIColor greenColor];
+    if ([ti5 respondsToSelector:@selector(setHidesSharedBackground:)]) [ti5 setHidesSharedBackground:YES];
     
     [topToolbar setItems:@[ti1, ti2, ti3, ti4, ti5]];
+    
+    [NSLayoutConstraint activateConstraints:@[
+        [searchField.widthAnchor constraintGreaterThanOrEqualToConstant:150]
+    ]];
+#endif
     
     UIView *topLine = [UIView new];
     topLine.translatesAutoresizingMaskIntoConstraints = NO;
@@ -158,18 +182,27 @@ void LSLogl(NSString *line)
     
     UITextView *textView = [[UITextView alloc] init];
     textView.clipsToBounds = YES;
+#if !TARGET_OS_TV
     textView.editable = NO;
+    textView.font = [UIFont fontWithName:@"Courier" size:12];
+#else
+    textView.font = [UIFont fontWithName:@"Courier" size:20];
+    textView.userInteractionEnabled = YES;
+    textView.scrollEnabled = YES;
+    textView.selectable = YES;
+    textView.panGestureRecognizer.allowedTouchTypes = @[@(UITouchTypeIndirect)];
+#endif
     textView.translatesAutoresizingMaskIntoConstraints = NO;
     textView.backgroundColor = [UIColor clearColor];
     textView.textColor = [UIColor greenColor];
     textView.tintColor = [UIColor greenColor];
-    textView.font = [UIFont fontWithName:@"Courier" size:12];
     self.textView = textView;
     
     UIView *bottomLine = [UIView new];
     bottomLine.translatesAutoresizingMaskIntoConstraints = NO;
     bottomLine.backgroundColor = [UIColor greenColor];
     
+#if !TARGET_OS_TV
     UIToolbar *bottomToolbar = [[UIToolbar alloc] init];
     bottomToolbar.translucent = NO;
     bottomToolbar.translatesAutoresizingMaskIntoConstraints = NO;
@@ -178,16 +211,24 @@ void LSLogl(NSString *line)
 
     UIBarButtonItem *bi1 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCompose target:self action:@selector(emailAction:)];
     bi1.tintColor = [UIColor greenColor];
+    if ([bi1 respondsToSelector:@selector(setHidesSharedBackground:)]) [bi1 setHidesSharedBackground:YES];
     UIBarButtonItem *bi2 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(refreshAction:)];
     bi2.tintColor = [UIColor greenColor];
+    if ([bi2 respondsToSelector:@selector(setHidesSharedBackground:)]) [bi2 setHidesSharedBackground:YES];
     UIBarButtonItem *bi3 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
     UIBarButtonItem *bi4 = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemStop target:self action:@selector(closeAction:)];
     bi4.tintColor = [UIColor greenColor];
+    if ([bi4 respondsToSelector:@selector(setHidesSharedBackground:)]) [bi4 setHidesSharedBackground:YES];
     self.reloadButton = bi2;
     
     [bottomToolbar setItems:@[bi1, bi2, bi3, bi4]];
+#endif
     
+#if !TARGET_OS_TV
     UIStackView *stackView = [[UIStackView alloc] initWithArrangedSubviews:@[topToolbar, topLine, self.textView, bottomLine, bottomToolbar]];
+#else
+    UIStackView *stackView = [[UIStackView alloc] initWithArrangedSubviews:@[topLine, self.textView, bottomLine]];
+#endif
     stackView.axis = UILayoutConstraintAxisVertical;
     stackView.translatesAutoresizingMaskIntoConstraints = NO;
     stackView.backgroundColor = [UIColor clearColor];
@@ -198,7 +239,6 @@ void LSLogl(NSString *line)
         [stackView.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
         [stackView.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor],
         [stackView.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor],
-        [searchField.widthAnchor constraintGreaterThanOrEqualToConstant:150],
         [topLine.heightAnchor constraintEqualToConstant:1],
         [bottomLine.heightAnchor constraintEqualToConstant:1]
     ]];
@@ -209,6 +249,14 @@ void LSLogl(NSString *line)
     [self.view addGestureRecognizer:tapGesture];
     
     [self refreshLogs];
+}
+
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    
+    self.view.backgroundColor = [UIColor blackColor];
+    self.view.alpha = 0.85;
 }
 
 - (void)hideKeyboard
@@ -299,10 +347,12 @@ void LSLogl(NSString *line)
 
 - (IBAction)emailAction:(id)sender
 {
+#if !TARGET_OS_TV
     NSString *name = [[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleName"];
     NSString *title = [NSString stringWithFormat:@"Logs - %@", name];
     NSString *message = [NSString stringWithFormat:@"<pre>%@</pre>", self.textView.text];
     [self composeEmailWithTitle:title message:message];
+#endif
 }
 
 - (IBAction)closeAction:(id)sender
@@ -322,6 +372,7 @@ void LSLogl(NSString *line)
 
 #pragma mark - sending email
 
+#if !TARGET_OS_TV
 - (void)composeEmailWithTitle:(NSString *)title message:(NSString *)message
 {
     if ([MFMailComposeViewController canSendMail])
@@ -347,6 +398,7 @@ void LSLogl(NSString *line)
     
     [controller dismissViewControllerAnimated:YES completion:nil];
 }
+#endif
 
 #pragma mark - logs reading
 
@@ -369,7 +421,11 @@ void LSLogl(NSString *line)
         formatter = [NSDateFormatter new];
         formatter.dateFormat = @"yyyy-MM-dd";
     }
+#if !TARGET_OS_TV
     NSString *documentsPath = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+#else
+    NSString *documentsPath = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+#endif
     NSString *dateString = [formatter stringFromDate:[NSDate new]];
     NSString *path = [NSString stringWithFormat:@"%@/log-%@.txt", documentsPath, dateString];
     
